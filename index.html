@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>FinLedger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+:root{
+  --bg:#0b0b18;--surface:#111128;--card:#181830;--border:#2a2a4a;
+  --accent:#f59e0b;--accentL:rgba(245,158,11,.15);
+  --text:#f0f0ff;--sub:#b0b0d8;--muted:#7878a8;--faint:#454565;
+  --income:#10b981;--expense:#f43f5e;--transfer:#60a5fa;
+  --warning:#fb923c;--person:#a78bfa;
+}
+*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100%;overscroll-behavior:none;-webkit-font-smoothing:antialiased}
+#root{max-width:480px;margin:0 auto;min-height:100dvh;position:relative}
+::-webkit-scrollbar{width:2px}::-webkit-scrollbar-thumb{background:var(--border)}
+h1,h2,h3,.hd{font-family:'Syne',sans-serif}
+.mono{font-family:'JetBrains Mono',monospace}
+input,select,textarea{
+  background:var(--surface);border:1.5px solid var(--border);border-radius:12px;
+  color:var(--text);font-family:'DM Sans',sans-serif;font-size:15px;
+  padding:12px 14px;width:100%;outline:none;transition:border-color .2s;
+  -webkit-appearance:none;appearance:none;
+}
+input:focus,select:focus{border-color:var(--accent)}
+input[type=date],input[type=time],input[type=month]{color-scheme:dark}
+select{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237878a8' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;background-size:18px;padding-right:40px;
+}
+select option{background:var(--card)}
+textarea{resize:vertical;line-height:1.6}
+button{font-family:'DM Sans',sans-serif;cursor:pointer;touch-action:manipulation;border:none}
+label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px;font-weight:600;letter-spacing:.7px;text-transform:uppercase}
+
+/* Buttons */
+.btn{display:block;width:100%;border-radius:12px;font-weight:700;font-size:15px;padding:13px 20px;transition:transform .1s,opacity .15s;font-family:'DM Sans',sans-serif;border:none;text-align:center}
+.btn:active{transform:scale(.96)}.btn:disabled{opacity:.4;pointer-events:none}
+.btn-primary{background:var(--accent);color:#0b0b18}
+.btn-ghost{background:var(--surface);color:var(--text);border:1.5px solid var(--border)}
+.btn-danger{background:rgba(244,63,94,.12);color:var(--expense);border:1px solid rgba(244,63,94,.3);border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600}
+.btn-sm{border:none;border-radius:9px;font-weight:700;font-size:12px;padding:7px 13px;cursor:pointer;font-family:'DM Sans',sans-serif}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
+.card-inset{background:var(--surface);border-radius:10px;padding:10px 12px}
+
+/* Typography helpers */
+.sep{height:1px;background:var(--border)}
+.dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.slabel{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.7px;text-transform:uppercase;padding-bottom:8px;display:block}
+.sub{color:var(--sub);font-size:13px}
+
+/* Pills */
+.pill{flex-shrink:0;padding:7px 14px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--muted);transition:all .18s;user-select:none;-webkit-user-select:none}
+.pill.active{background:var(--accent);color:#0b0b18;border-color:var(--accent)}
+.pills{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.pills::-webkit-scrollbar{display:none}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:.2px}
+.bi{background:rgba(16,185,129,.15);color:var(--income)}
+.be{background:rgba(244,63,94,.12);color:var(--expense)}
+.bt{background:rgba(96,165,250,.12);color:var(--transfer)}
+.bp{background:rgba(167,139,250,.12);color:var(--person)}
+
+/* Layout */
+#main-view{padding:12px 14px calc(74px + env(safe-area-inset-bottom,0px) + 14px)}
+#app-header{position:sticky;top:0;z-index:50;background:rgba(11,11,24,.95);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--border);padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:54px}
+#bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--surface);border-top:1px solid var(--border);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom,0px)}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 2px 6px;color:var(--muted);font-size:9px;font-weight:700;gap:3px;letter-spacing:.3px;transition:color .2s;cursor:pointer;border:none;background:none;font-family:'DM Sans',sans-serif}
+.nav-item.active{color:var(--accent)}
+.nav-item svg{width:20px;height:20px;flex-shrink:0}
+#fab{position:fixed;bottom:calc(64px + env(safe-area-inset-bottom,0px) + 12px);right:16px;width:52px;height:52px;background:var(--accent);border-radius:50%;border:none;color:#0b0b18;font-size:26px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 24px rgba(245,158,11,.5);z-index:90;transition:transform .15s}
+#fab:active{transform:scale(.88)}
+
+/* Modal */
+#modal{position:fixed;inset:0;z-index:200;display:none;flex-direction:column;justify-content:flex-end;align-items:center}
+#modal.open{display:flex}
+#modal-bd{position:absolute;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#modal-box{position:relative;background:var(--card);border:1px solid var(--border);border-radius:24px 24px 0 0;width:100%;max-width:480px;max-height:92dvh;overflow-y:auto;padding:0 20px calc(24px + env(safe-area-inset-bottom,0px));animation:fadeUp .2s ease}
+.mpill{width:40px;height:4px;background:var(--border);border-radius:2px;margin:14px auto 18px}
+
+/* Toast */
+#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-90px);background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 18px;font-size:13px;font-weight:600;z-index:400;transition:transform .28s cubic-bezier(.34,1.56,.64,1);white-space:nowrap;pointer-events:none;max-width:calc(100vw - 32px)}
+#toast.show{transform:translateX(-50%) translateY(0)}
+
+/* Tx rows */
+.tx-row{display:flex;align-items:flex-start;gap:11px;cursor:pointer;padding:2px 0}
+.tx-icon{width:40px;height:40px;border-radius:11px;background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;margin-top:1px}
+.row-actions{display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.edbtn{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:9px;font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer}
+.dlbtn{flex:1;background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.25);border-radius:10px;color:var(--expense);padding:9px;font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer}
+
+/* Scheme */
+.scheme{display:none;background:var(--surface);border-radius:10px;padding:14px;font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--sub);white-space:pre;overflow-x:auto;line-height:1.8;border:1px solid var(--border)}
+
+/* Group header */
+.grp-hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 0 8px;border-bottom:1px solid var(--border);margin-bottom:10px}
+.grp-title{font-family:'Syne',sans-serif;font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
+.grp-sum{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:var(--sub)}
+
+/* Auth form */
+.auth-tab{flex:1;padding:10px;font-size:14px;font-weight:700;border-radius:10px;text-align:center;cursor:pointer;transition:all .18s;border:none;font-family:'DM Sans',sans-serif}
+
+/* Animations */
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.fade-up{animation:fadeUp .22s ease forwards}
+.spinner{display:inline-block;width:17px;height:17px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+</style>
+</head>
+<body>
+<div id="root">
+
+<!-- ── SETUP SCREEN ───────────────────────────────── -->
+<div id="setup-screen" style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px">
+  <div style="width:100%;max-width:360px">
+    <div style="text-align:center;margin-bottom:24px">
+      <div style="font-size:48px;margin-bottom:8px">💰</div>
+      <h1 style="font-family:'Syne',sans-serif;font-size:30px;font-weight:800;color:var(--accent);margin-bottom:4px">FinLedger</h1>
+      <p style="color:var(--muted);font-size:13px">Personal Finance Tracker · v3</p>
+    </div>
+
+    <!-- Step 1: Supabase connection -->
+    <div id="step-connect">
+      <div class="card" style="display:flex;flex-direction:column;gap:14px">
+        <div style="font-size:13px;font-weight:600;color:var(--sub)">Step 1 of 2 — Connect Supabase</div>
+        <div>
+          <label>Supabase Project URL</label>
+          <input type="url" id="su" placeholder="https://xxxx.supabase.co" autocomplete="off"/>
+          <div class="sub" style="margin-top:4px;font-size:12px">Settings → API → Project URL</div>
+        </div>
+        <div>
+          <label>Anon / Public Key</label>
+          <input type="text" id="sk" placeholder="eyJhbGci…" autocomplete="off"/>
+          <div class="sub" style="margin-top:4px;font-size:12px">Settings → API → anon public</div>
+        </div>
+        <button class="btn btn-primary" id="connect-btn" onclick="handleConnect()">Next →</button>
+        <div style="text-align:center;font-size:12px;color:var(--muted)">
+          First time? <span style="color:var(--accent);font-weight:700;cursor:pointer" onclick="toggleSchema()">Show SQL schema ▾</span>
+        </div>
+        <div class="scheme" id="schema-box">-- Paste in Supabase → SQL Editor → Run All
+
+create table if not exists accounts (
+  id           uuid default gen_random_uuid() primary key,
+  user_id      uuid references auth.users(id) on delete cascade not null,
+  name         text not null,
+  type         text not null,
+  balance      numeric default 0,
+  currency     text default 'INR',
+  billing_day  integer,
+  credit_limit numeric,
+  color        text default '#f59e0b',
+  created_at   timestamptz default now()
+);
+
+create table if not exists transactions (
+  id            uuid default gen_random_uuid() primary key,
+  user_id       uuid references auth.users(id) on delete cascade not null,
+  account_id    uuid references accounts(id) on delete cascade,
+  amount        numeric not null,
+  type          text not null,
+  category      text default 'Other',
+  description   text default '',
+  txn_at        timestamptz not null default now(),
+  to_account_id uuid references accounts(id) on delete set null,
+  created_at    timestamptz default now()
+);
+
+alter table accounts    enable row level security;
+alter table transactions enable row level security;
+
+create policy "own_accounts" on accounts for all
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+create policy "own_transactions" on transactions for all
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Upgrading from v2? Run these extra lines:
+-- alter table accounts    add column if not exists user_id uuid references auth.users(id) on delete cascade;
+-- alter table transactions add column if not exists user_id uuid references auth.users(id) on delete cascade;
+-- drop policy if exists "all_accounts" on accounts;
+-- drop policy if exists "all_transactions" on transactions;
+-- (then create the policies above)</div>
+      </div>
+    </div>
+
+    <!-- Step 2: Auth (login / signup) -->
+    <div id="step-auth" style="display:none">
+      <div class="card" style="display:flex;flex-direction:column;gap:14px">
+        <div style="font-size:13px;font-weight:600;color:var(--sub)">Step 2 of 2 — Sign In</div>
+        <!-- Tab toggle -->
+        <div style="display:flex;gap:6px;background:var(--surface);border-radius:12px;padding:4px">
+          <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')" style="background:var(--accent);color:#0b0b18">Login</button>
+          <button class="auth-tab" id="tab-signup" onclick="switchAuthTab('signup')" style="background:none;color:var(--muted)">Sign Up</button>
+        </div>
+        <div>
+          <label>Email</label>
+          <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email"/>
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="auth-pw" placeholder="Min 6 characters" autocomplete="current-password"/>
+        </div>
+        <div id="auth-pw2-wrap" style="display:none">
+          <label>Confirm Password</label>
+          <input type="password" id="auth-pw2" placeholder="Repeat password" autocomplete="new-password"/>
+        </div>
+        <button class="btn btn-primary" id="auth-btn" onclick="handleAuth()">Login</button>
+        <button class="btn btn-ghost" onclick="goBackToConnect()" style="font-size:13px;padding:10px">← Change Supabase</button>
+        <div id="auth-err" style="display:none;background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.3);border-radius:10px;padding:10px 13px;font-size:13px;color:var(--expense)"></div>
+      </div>
+    </div>
+
+    <p style="text-align:center;color:var(--faint);font-size:11px;margin-top:12px">Your data stays in your Supabase · Secured by Supabase Auth</p>
+  </div>
+</div>
+
+<!-- ── APP SCREEN ─────────────────────────────────── -->
+<div id="app-screen" style="display:none">
+  <div id="app-header">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0">
+      <button id="back-btn" onclick="goBack()" style="display:none;background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text);width:34px;height:34px;font-size:20px;padding:0;flex-shrink:0;align-items:center;justify-content:center">‹</button>
+      <div style="min-width:0">
+        <div style="font-size:9px;color:var(--muted);font-weight:700;letter-spacing:1.4px">FINLEDGER</div>
+        <div id="hdr-title" style="font-family:'Syne',sans-serif;font-size:17px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Dashboard</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:7px;flex-shrink:0">
+      <input type="month" id="month-picker" style="width:auto;padding:6px 11px;font-size:11px;border-radius:20px;font-family:'DM Sans',sans-serif;font-weight:600;border:1px solid var(--border);background:var(--card)"/>
+      <button onclick="showSettings()" style="background:var(--card);border:1px solid var(--border);border-radius:10px;color:var(--muted);width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:16px;padding:0">⚙</button>
+    </div>
+  </div>
+  <div id="main-view"></div>
+  <button id="fab" onclick="openAddTx(null)">+</button>
+  <nav id="bottom-nav">
+    <button class="nav-item active" data-view="dashboard" onclick="navigate('dashboard')">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>HOME
+    </button>
+    <button class="nav-item" data-view="accounts" onclick="navigate('accounts')">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>ACCOUNTS
+    </button>
+    <button class="nav-item" data-view="all-txns" onclick="navigate('all-txns')">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3" cy="6" r="1.5" fill="currentColor"/><circle cx="3" cy="12" r="1.5" fill="currentColor"/><circle cx="3" cy="18" r="1.5" fill="currentColor"/></svg>ALL TXNS
+    </button>
+    <button class="nav-item" data-view="reports" onclick="navigate('reports')">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>REPORTS
+    </button>
+    <button class="nav-item" data-view="email-bot" onclick="navigate('email-bot')">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,13 22,4"/></svg>BOT
+    </button>
+  </nav>
+</div>
+
+<div id="modal"><div id="modal-bd" onclick="closeModal()"></div><div id="modal-box"><div class="mpill"></div><div id="mc"></div></div></div>
+<div id="toast"></div>
+</div>
+
+<script>
+'use strict';
+// ══════════════════════════════════════════════════
+// CONSTANTS
+// ══════════════════════════════════════════════════
+const CATS=['Food','Grocery','Transport','Fuel','Shopping','Health','Entertainment','Bills','Rent','EMI','Education','Travel','Salary','Freelance','Investment','Other'];
+const ICONS={Food:'🍔',Grocery:'🛒',Transport:'🚗',Fuel:'⛽',Shopping:'🛍️',Health:'💊',Entertainment:'🎬',Bills:'⚡',Rent:'🏠',EMI:'🏦',Education:'📚',Travel:'✈️',Salary:'💰',Freelance:'💻',Investment:'📈',Other:'📌',Transfer:'🔄',Person:'🤝'};
+const COLORS=['#f59e0b','#10b981','#60a5fa','#a78bfa','#f43f5e','#14b8a6','#f97316','#06b6d4','#e879f9','#fb7185','#84cc16','#fbbf24'];
+
+// Account type definitions + group info
+const ACC_TYPES=[
+  {v:'bank',      l:'🏦 Bank Account',  group:'bank',        groupLabel:'🏦 Bank Accounts',   groupColor:'var(--transfer)'},
+  {v:'credit_card',l:'💳 Credit Card',  group:'credit_card', groupLabel:'💳 Credit Cards',    groupColor:'var(--expense)'},
+  {v:'savings',   l:'🏆 Savings',       group:'savings',     groupLabel:'🏆 Savings',         groupColor:'var(--income)'},
+  {v:'cash',      l:'💵 Cash / Wallet', group:'cash',        groupLabel:'💵 Cash & Wallets',  groupColor:'var(--accent)'},
+  {v:'investment',l:'📈 Investment',    group:'investment',  groupLabel:'📈 Investments',     groupColor:'#06b6d4'},
+  {v:'person',    l:'🤝 Person',        group:'person',      groupLabel:'🤝 People',          groupColor:'var(--person)'},
+];
+const GROUP_ORDER=['bank','credit_card','savings','cash','investment','person'];
+
+// Person account: income = "you lent/gave" (their debt to you ↑), expense = "they gave/you received" (debt ↓)
+const PERSON_LABELS={income:'💸 Lent / Paid for them',expense:'✅ Received / They repaid'};
+
+// ══════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════
+let db=null, CU=null; // current user
+const S={
+  page:'dashboard',prevPage:null,detailAccId:null,ccOffset:0,
+  accounts:[],transactions:[],
+  month:new Date().toISOString().slice(0,7),
+  allFilter:'all',allSearch:'',txType:'expense',
+  pickedColor:COLORS[0],expandedTx:null,
+  authTab:'login'
+};
+
+// ══════════════════════════════════════════════════
+// SETUP / AUTH
+// ══════════════════════════════════════════════════
+function toggleSchema(){const e=document.getElementById('schema-box');e.style.display=e.style.display==='none'?'block':'none'}
+function goBackToConnect(){document.getElementById('step-auth').style.display='none';document.getElementById('step-connect').style.display='block'}
+function switchAuthTab(t){
+  S.authTab=t;
+  const isLogin=t==='login';
+  document.getElementById('tab-login').style.background=isLogin?'var(--accent)':'none';
+  document.getElementById('tab-login').style.color=isLogin?'#0b0b18':'var(--muted)';
+  document.getElementById('tab-signup').style.background=!isLogin?'var(--accent)':'none';
+  document.getElementById('tab-signup').style.color=!isLogin?'#0b0b18':'var(--muted)';
+  document.getElementById('auth-btn').textContent=isLogin?'Login':'Create Account';
+  document.getElementById('auth-pw2-wrap').style.display=isLogin?'none':'block';
+  document.getElementById('auth-err').style.display='none';
+}
+
+async function handleConnect(){
+  const url=document.getElementById('su').value.trim();
+  const key=document.getElementById('sk').value.trim();
+  if(!url||!key){toast('Enter URL and key','err');return}
+  const btn=document.getElementById('connect-btn');
+  btn.innerHTML='<span class="spinner"></span>';btn.disabled=true;
+  try{
+    db=supabase.createClient(url,key);
+    // Quick ping — will fail if URL/key wrong
+    await db.auth.getSession();
+    localStorage.setItem('fl_url',url);localStorage.setItem('fl_key',key);
+    document.getElementById('step-connect').style.display='none';
+    document.getElementById('step-auth').style.display='block';
+  }catch(e){toast('Cannot connect: '+(e.message||'Check URL and key'),'err')}
+  btn.innerHTML='Next →';btn.disabled=false;
+}
+
+async function handleAuth(){
+  const email=document.getElementById('auth-email').value.trim();
+  const pw=document.getElementById('auth-pw').value;
+  const errEl=document.getElementById('auth-err');
+  errEl.style.display='none';
+  if(!email||!pw){errEl.textContent='Enter email and password';errEl.style.display='block';return}
+  if(S.authTab==='signup'){
+    const pw2=document.getElementById('auth-pw2').value;
+    if(pw!==pw2){errEl.textContent='Passwords do not match';errEl.style.display='block';return}
+    if(pw.length<6){errEl.textContent='Password must be at least 6 characters';errEl.style.display='block';return}
+  }
+  const btn=document.getElementById('auth-btn');
+  btn.innerHTML='<span class="spinner"></span>';btn.disabled=true;
+  try{
+    let res;
+    if(S.authTab==='login'){
+      res=await db.auth.signInWithPassword({email,password:pw});
+    }else{
+      res=await db.auth.signUp({email,password:pw});
+    }
+    if(res.error) throw res.error;
+    CU=res.data.user||res.data.session?.user;
+    if(!CU){
+      // signUp may require email verification
+      errEl.textContent='Check your email to confirm your account, then login.';
+      errEl.style.display='block';
+      btn.innerHTML=S.authTab==='login'?'Login':'Create Account';btn.disabled=false;
+      return;
+    }
+    await bootApp();
+  }catch(e){
+    errEl.textContent=e.message||'Authentication failed';
+    errEl.style.display='block';
+    btn.innerHTML=S.authTab==='login'?'Login':'Create Account';btn.disabled=false;
+  }
+}
+
+function showSettings(){
+  openModal(`<h3 class="hd" style="font-size:18px;margin-bottom:6px">Settings</h3>
+    <p style="color:var(--sub);font-size:13px;margin-bottom:4px">Logged in as <strong style="color:var(--text)">${CU?.email||'—'}</strong></p>
+    <p style="color:var(--muted);font-size:12px;margin-bottom:20px">FinLedger v3 · Supabase + Auth</p>
+    <button class="btn btn-ghost" style="margin-bottom:10px" onclick="recalcBalances()">♻️ Recalculate All Balances</button>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-ghost" onclick="closeModal()" style="flex:1">Close</button>
+      <button onclick="doLogout()" class="btn" style="flex:1;background:var(--expense);color:#fff">Sign Out</button>
+    </div>`);
+}
+
+async function doLogout(){
+  await db.auth.signOut();
+  CU=null;S.accounts=[];S.transactions=[];
+  document.getElementById('app-screen').style.display='none';
+  document.getElementById('setup-screen').style.display='flex';
+  document.getElementById('step-auth').style.display='block';
+  document.getElementById('step-connect').style.display='none';
+  closeModal();
+}
+
+// ══════════════════════════════════════════════════
+// BOOT
+// ══════════════════════════════════════════════════
+async function bootApp(){
+  document.getElementById('setup-screen').style.display='none';
+  document.getElementById('app-screen').style.display='block';
+  const mp=document.getElementById('month-picker');
+  mp.value=S.month;
+  mp.addEventListener('change',()=>{S.month=mp.value;renderView()});
+  await loadData();
+  navigate('dashboard');
+}
+
+// ══════════════════════════════════════════════════
+// DATA LAYER
+// ══════════════════════════════════════════════════
+async function loadData(){
+  const[ar,tr]=await Promise.all([
+    db.from('accounts').select('*').order('created_at',{ascending:true}),
+    db.from('transactions').select('*').order('txn_at',{ascending:false})
+  ]);
+  if(ar.error)throw ar.error;
+  if(tr.error)throw tr.error;
+  S.accounts=ar.data||[];S.transactions=tr.data||[];
+}
+
+async function dbAddAcc(data){
+  const{data:rows,error}=await db.from('accounts').insert([{...data,user_id:CU.id}]).select();
+  if(error)throw error;S.accounts.push(rows[0]);return rows[0];
+}
+async function dbEditAcc(id,data){
+  const{data:rows,error}=await db.from('accounts').update(data).eq('id',id).select();
+  if(error)throw error;
+  const i=S.accounts.findIndex(a=>a.id===id);if(i!==-1)S.accounts[i]=rows[0];return rows[0];
+}
+async function dbDelAcc(id){
+  const{error}=await db.from('accounts').delete().eq('id',id);
+  if(error)throw error;
+  S.accounts=S.accounts.filter(a=>a.id!==id);
+  S.transactions=S.transactions.filter(t=>t.account_id!==id&&t.to_account_id!==id);
+}
+
+async function applyBal(tx,sign){
+  const acc=S.accounts.find(a=>a.id===tx.account_id);
+  if(acc){
+    // Person account: income means "they owe you more" → balance ↑; expense → balance ↓
+    // Same as normal! income: +, expense: - (person balance = positive means they owe you)
+    const delta=(tx.type==='income'?tx.amount:-tx.amount)*sign;
+    acc.balance+=delta;
+    await db.from('accounts').update({balance:acc.balance}).eq('id',acc.id);
+  }
+  if(tx.type==='transfer'&&tx.to_account_id){
+    const to=S.accounts.find(a=>a.id===tx.to_account_id);
+    if(to){to.balance+=tx.amount*sign;await db.from('accounts').update({balance:to.balance}).eq('id',to.id)}
+  }
+}
+
+async function dbAddTx(data){
+  const{data:rows,error}=await db.from('transactions').insert([{...data,user_id:CU.id}]).select();
+  if(error)throw error;
+  const tx=rows[0];S.transactions.unshift(tx);
+  S.transactions.sort((a,b)=>new Date(b.txn_at)-new Date(a.txn_at));
+  await applyBal(tx,1);return tx;
+}
+async function dbEditTx(id,nd){
+  const old=S.transactions.find(t=>t.id===id);if(!old)throw new Error('Not found');
+  await applyBal(old,-1);
+  const{data:rows,error}=await db.from('transactions').update(nd).eq('id',id).select();
+  if(error)throw error;
+  await applyBal(rows[0],1);
+  const i=S.transactions.findIndex(t=>t.id===id);if(i!==-1)S.transactions[i]=rows[0];
+  S.transactions.sort((a,b)=>new Date(b.txn_at)-new Date(a.txn_at));return rows[0];
+}
+async function dbDelTx(id){
+  const tx=S.transactions.find(t=>t.id===id);if(!tx)return;
+  await applyBal(tx,-1);
+  const{error}=await db.from('transactions').delete().eq('id',id);
+  if(error)throw error;
+  S.transactions=S.transactions.filter(t=>t.id!==id);
+}
+
+async function recalcBalances(){
+  closeModal();toast('Recalculating…');
+  try{
+    S.accounts.forEach(a=>a.balance=0);
+    [...S.transactions].sort((a,b)=>new Date(a.txn_at)-new Date(b.txn_at)).forEach(tx=>{
+      const acc=S.accounts.find(a=>a.id===tx.account_id);
+      if(acc)acc.balance+=(tx.type==='income'?tx.amount:-tx.amount);
+      if(tx.type==='transfer'&&tx.to_account_id){
+        const to=S.accounts.find(a=>a.id===tx.to_account_id);if(to)to.balance+=tx.amount;
+      }
+    });
+    await Promise.all(S.accounts.map(a=>db.from('accounts').update({balance:a.balance}).eq('id',a.id)));
+    toast('Recalculated ✓','ok');renderView();
+  }catch(e){toast(e.message,'err')}
+}
+
+// ══════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════
+const TITLES={dashboard:'Dashboard',accounts:'Accounts','all-txns':'All Transactions',reports:'Reports','account-detail':'Account','email-bot':'📧 Email Bot'};
+
+function navigate(page,opts={}){
+  S.prevPage=S.page;S.page=page;S.expandedTx=null;
+  if(opts.accId){S.detailAccId=opts.accId;S.ccOffset=0}
+  document.getElementById('hdr-title').textContent=TITLES[page]||page;
+  const bb=document.getElementById('back-btn');
+  bb.style.display=page==='account-detail'?'flex':'none';
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.view===page));
+  const mp=document.getElementById('month-picker');
+  const hideMP=page==='all-txns'||(page==='account-detail'&&S.accounts.find(a=>a.id===S.detailAccId)?.type==='credit_card');
+  mp.style.opacity=hideMP?'0':'1';mp.style.pointerEvents=hideMP?'none':'auto';
+  document.getElementById('fab').style.display=page==='email-bot'?'none':'flex';
+  renderView();
+}
+function goBack(){navigate(S.prevPage||'accounts')}
+function renderView(){({
+  dashboard:renderDash,accounts:renderAccs,'account-detail':renderAccDetail,
+  'all-txns':renderAllTxns,reports:renderReports,'email-bot':renderEmailBot
+}[S.page]||renderDash)()}
+
+// ══════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════
+function fmt(n,cur='INR'){return new Intl.NumberFormat('en-IN',{style:'currency',currency:cur,maximumFractionDigits:0}).format(n||0)}
+function fmtDate(d){return new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}
+function fmtShort(d){return new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}
+function fmtDT(d){
+  const dt=new Date(d);
+  return{date:dt.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),
+         time:dt.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true})}
+}
+function icon(c){return ICONS[c]||'📌'}
+function accType(type){return ACC_TYPES.find(t=>t.v===type)||ACC_TYPES[0]}
+function escH(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+function monthTxs(m){
+  return S.transactions.filter(t=>{
+    if(!t.txn_at)return false;
+    const d=new Date(t.txn_at);
+    return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`===m;
+  });
+}
+function getCCCycle(billingDay,offset=0){
+  const today=new Date();
+  let endM=today.getMonth(),endY=today.getFullYear();
+  if(today.getDate()>billingDay){endM++;if(endM>11){endM=0;endY++}}
+  endM+=offset;
+  while(endM>11){endM-=12;endY++}while(endM<0){endM+=12;endY--}
+  const cycleEnd=new Date(endY,endM,billingDay,23,59,59,999);
+  let sM=endM-1,sY=endY;if(sM<0){sM=11;sY--}
+  return{start:new Date(sY,sM,billingDay+1),end:cycleEnd};
+}
+function ccTxs(acc,offset=0){
+  const{start,end}=getCCCycle(acc.billing_day,offset);
+  return S.transactions.filter(t=>{
+    if(!t.txn_at||t.account_id!==acc.id)return false;
+    const d=new Date(t.txn_at);return d>=start&&d<=end;
+  });
+}
+function daysLeft(billingDay){
+  const today=new Date();
+  let target=new Date(today.getFullYear(),today.getMonth(),billingDay);
+  if(today.getDate()>billingDay)target=new Date(today.getFullYear(),today.getMonth()+1,billingDay);
+  return Math.ceil((target-today)/86400000);
+}
+function buildTxnAt(dateStr,timeStr){
+  if(!dateStr)return new Date().toISOString();
+  try{return new Date(`${dateStr}T${timeStr||'00:00'}:00`).toISOString()}catch(_){return new Date().toISOString()}
+}
+function nowDate(){return new Date().toISOString().slice(0,10)}
+function nowTime(){return new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false})}
+
+// ══════════════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════════════
+function renderDash(){
+  const txs=monthTxs(S.month);
+  const realAccounts=S.accounts.filter(a=>a.type!=='person');
+  const personAccounts=S.accounts.filter(a=>a.type==='person');
+  const totalBal=realAccounts.reduce((s,a)=>s+(a.balance||0),0);
+  const owed=personAccounts.filter(a=>a.balance>0).reduce((s,a)=>s+a.balance,0);
+  const owing=personAccounts.filter(a=>a.balance<0).reduce((s,a)=>s+Math.abs(a.balance),0);
+  const income=txs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const expense=txs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  const mLabel=new Date(S.month+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const catMap={};txs.filter(t=>t.type==='expense').forEach(t=>{catMap[t.category]=(catMap[t.category]||0)+t.amount});
+  const topCats=Object.entries(catMap).sort((a,b)=>b[1]-a[1]).slice(0,5);
+
+  let h=`<div class="fade-up" style="display:flex;flex-direction:column;gap:14px;padding-top:12px">`;
+
+  // Net worth hero
+  h+=`<div class="card" style="background:linear-gradient(135deg,#1a1a38,#1e1e40);text-align:center;padding:22px 16px">
+    <div class="slabel" style="text-align:center;color:var(--muted)">Net Worth (Real Accounts)</div>
+    <div class="mono" style="font-size:36px;font-weight:700;color:${totalBal>=0?'var(--accent)':'var(--expense)'}">${fmt(totalBal)}</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:4px">${mLabel}</div>
+    ${personAccounts.length>0?`<div style="display:flex;justify-content:center;gap:20px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+      <div style="text-align:center">
+        <div style="font-size:10px;color:var(--person);font-weight:600">OWED TO YOU</div>
+        <div class="mono" style="font-size:14px;font-weight:700;color:var(--person)">${fmt(owed)}</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:10px;color:var(--muted);font-weight:600">YOU OWE</div>
+        <div class="mono" style="font-size:14px;font-weight:700;color:var(--sub)">${fmt(owing)}</div>
+      </div>
+    </div>`:''}
+  </div>`;
+
+  // Month stats
+  h+=`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+    <div class="card" style="text-align:center;padding:12px 6px">
+      <div style="font-size:10px;color:var(--income);font-weight:600;margin-bottom:5px">↑ IN</div>
+      <div class="mono" style="font-size:14px;font-weight:700;color:var(--income)">${fmt(income)}</div>
+    </div>
+    <div class="card" style="text-align:center;padding:12px 6px">
+      <div style="font-size:10px;color:var(--expense);font-weight:600;margin-bottom:5px">↓ OUT</div>
+      <div class="mono" style="font-size:14px;font-weight:700;color:var(--expense)">${fmt(expense)}</div>
+    </div>
+    <div class="card" style="text-align:center;padding:12px 6px">
+      <div style="font-size:10px;color:var(--muted);font-weight:600;margin-bottom:5px">SAVED</div>
+      <div class="mono" style="font-size:14px;font-weight:700;color:${income-expense>=0?'var(--income)':'var(--expense)'}">${fmt(income-expense)}</div>
+    </div>
+  </div>`;
+
+  // Accounts overview (grouped summary)
+  if(S.accounts.length>0){
+    h+=`<div class="card"><div class="slabel">Accounts Overview</div>`;
+    GROUP_ORDER.forEach(grpKey=>{
+      const accs=S.accounts.filter(a=>a.type===grpKey);
+      if(accs.length===0)return;
+      const at=ACC_TYPES.find(t=>t.group===grpKey);
+      let grpSum=0,grpLabel='';
+      if(grpKey==='credit_card'){
+        grpSum=accs.reduce((s,a)=>s+(ccTxs(a,0).filter(t=>t.type==='expense').reduce((ss,t)=>ss+t.amount,0)),0);
+        grpLabel=`<span style="color:var(--expense)">${fmt(grpSum)} spent</span>`;
+      }else if(grpKey==='person'){
+        grpSum=accs.reduce((s,a)=>s+(a.balance||0),0);
+        grpLabel=`<span style="color:${grpSum>=0?'var(--person)':'var(--expense)'}">${grpSum>=0?'Net +':'Net '}${fmt(Math.abs(grpSum))}</span>`;
+      }else{
+        grpSum=accs.reduce((s,a)=>s+(a.balance||0),0);
+        grpLabel=`<span style="color:${at.groupColor}">${fmt(grpSum)}</span>`;
+      }
+      h+=`<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid var(--border)">
+        <div style="font-size:13px;font-weight:600;color:var(--sub)">${at.groupLabel} <span style="color:var(--faint);font-size:11px">(${accs.length})</span></div>
+        <div class="mono" style="font-size:13px">${grpLabel}</div>
+      </div>`;
+    });
+    h+=`<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
+      <button class="btn btn-ghost" style="font-size:13px;padding:9px" onclick="navigate('accounts')">View All Accounts →</button>
+    </div></div>`;
+  }else{
+    h+=`<div class="card" style="text-align:center;padding:28px">
+      <div style="font-size:36px;margin-bottom:8px">🏦</div>
+      <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px">No Accounts Yet</div>
+      <p style="color:var(--sub);font-size:13px;margin-bottom:16px">Add your accounts to start tracking.</p>
+      <button class="btn btn-primary" onclick="navigate('accounts')" style="width:auto;padding:10px 28px">+ Add Account</button>
+    </div>`;
+  }
+
+  // Top spending
+  if(topCats.length>0){
+    h+=`<div class="card"><div class="slabel">Top Spending · ${mLabel}</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        ${topCats.map(([cat,amt])=>`<div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="font-size:14px;font-weight:500">${icon(cat)} ${cat}</span>
+            <span class="mono" style="font-size:14px;color:var(--expense)">${fmt(amt)}</span>
+          </div>
+          <div style="height:4px;background:var(--surface);border-radius:2px;overflow:hidden">
+            <div style="width:${expense>0?(amt/expense*100).toFixed(1):0}%;height:100%;background:var(--accent);border-radius:2px"></div>
+          </div>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  // Recent txns
+  const recent=txs.slice(0,8);
+  if(recent.length>0){
+    h+=`<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <span class="slabel" style="padding:0">Recent Transactions</span>
+        <span style="font-size:12px;color:var(--accent);cursor:pointer;font-weight:600" onclick="navigate('all-txns')">See All →</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:0">
+        ${recent.map((t,i)=>txRowHTML(t)+(i<recent.length-1?'<div class="sep" style="margin:8px 0"></div>':'')).join('')}
+      </div>
+    </div>`;
+  }
+
+  h+=`</div>`;
+  document.getElementById('main-view').innerHTML=h;
+}
+
+// ══════════════════════════════════════════════════
+// ACCOUNTS PAGE — Grouped
+// ══════════════════════════════════════════════════
+function renderAccs(){
+  let h=`<div class="fade-up" style="display:flex;flex-direction:column;gap:0;padding-top:12px">
+    <button class="btn btn-primary" onclick="openAddAcc()" style="margin-bottom:16px">+ New Account</button>`;
+
+  if(S.accounts.length===0){
+    h+=`<div class="card" style="text-align:center;padding:32px;color:var(--muted)">
+      <div style="font-size:36px;margin-bottom:8px">🏦</div>No accounts yet</div>`;
+  }else{
+    GROUP_ORDER.forEach(grpKey=>{
+      const accs=S.accounts.filter(a=>a.type===grpKey);
+      if(accs.length===0)return;
+      const at=ACC_TYPES.find(t=>t.group===grpKey);
+      let sumHTML='';
+
+      if(grpKey==='credit_card'){
+        // CC group: show sum of BILLING CYCLE expenses
+        const totalCycleSpend=accs.reduce((s,a)=>s+(ccTxs(a,0).filter(t=>t.type==='expense').reduce((ss,t)=>ss+t.amount,0)),0);
+        sumHTML=`<span class="mono" style="font-size:13px;color:var(--expense)">${fmt(totalCycleSpend)} cycle spend</span>`;
+      }else if(grpKey==='person'){
+        // Person group: net balance (positive = owed to you)
+        const net=accs.reduce((s,a)=>s+(a.balance||0),0);
+        const isOwed=net>0,isOwing=net<0;
+        sumHTML=`<span class="mono" style="font-size:13px;color:${isOwed?'var(--person)':isOwing?'var(--expense)':'var(--muted)'}">
+          ${isOwed?'Owed to you: '+fmt(net):isOwing?'You owe: '+fmt(Math.abs(net)):'All settled'}
+        </span>`;
+      }else{
+        // Real accounts: sum of actual balances
+        const total=accs.reduce((s,a)=>s+(a.balance||0),0);
+        sumHTML=`<span class="mono" style="font-size:13px;color:${at.groupColor}">${fmt(total)}</span>`;
+      }
+
+      h+=`<div style="margin-bottom:20px">
+        <div class="grp-hdr">
+          <div class="grp-title" style="color:${at.groupColor}">${at.groupLabel}</div>
+          ${sumHTML}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${accs.map(a=>accCardHTML(a)).join('')}
+        </div>
+      </div>`;
+    });
+  }
+
+  h+=`</div>`;
+  document.getElementById('main-view').innerHTML=h;
+}
+
+function accCardHTML(a){
+  const at=accType(a.type);
+  const isPerson=a.type==='person';
+  const isCC=a.type==='credit_card'&&a.billing_day;
+
+  // Balance display
+  let balDisplay='';
+  if(isPerson){
+    const isOwed=a.balance>0,isOwing=a.balance<0,settled=a.balance===0;
+    balDisplay=`<div>
+      <div class="mono" style="font-size:18px;font-weight:700;color:${isOwed?'var(--person)':isOwing?'var(--expense)':'var(--muted)'}">
+        ${isOwed?'+':isOwing?'−':''}${fmt(Math.abs(a.balance))}
+      </div>
+      <div style="font-size:11px;color:${isOwed?'var(--person)':isOwing?'var(--expense)':'var(--muted)'}">
+        ${isOwed?'They owe you':isOwing?'You owe them':'All settled'}
+      </div>
+    </div>`;
+  }else{
+    balDisplay=`<div>
+      <div class="mono" style="font-size:20px;font-weight:700;color:${a.balance<0?'var(--expense)':'var(--accent)'}">${fmt(a.balance)}</div>
+      <div style="font-size:11px;color:var(--muted)">${a.currency||'INR'} Balance</div>
+    </div>`;
+  }
+
+  // Credit card extras
+  let ccExtra='';
+  if(isCC){
+    const cyExp=ccTxs(a,0).filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+    const usage=a.credit_limit?Math.min(100,cyExp/a.credit_limit*100):0;
+    const bc=usage>80?'var(--expense)':usage>50?'var(--warning)':'var(--income)';
+    const dl=daysLeft(a.billing_day);
+    ccExtra=`<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+        <div>
+          <div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase">Cycle Spend</div>
+          <div class="mono" style="font-size:15px;font-weight:700;color:var(--expense)">${fmt(cyExp)}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase">Due</div>
+          <div style="font-size:14px;font-weight:700;color:${dl<=5?'var(--expense)':'var(--text)'}">Day ${a.billing_day} · ${dl}d</div>
+        </div>
+      </div>
+      ${a.credit_limit?`<div style="height:5px;background:var(--surface);border-radius:3px;overflow:hidden">
+        <div style="width:${usage}%;height:100%;background:${bc};border-radius:3px;transition:width .3s"></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">${usage.toFixed(0)}% of ${fmt(a.credit_limit)} limit</div>`:''}
+    </div>`;
+  }
+
+  // Person month activity
+  let personExtra='';
+  if(isPerson){
+    const mTxs=monthTxs(S.month).filter(t=>t.account_id===a.id);
+    const lent=mTxs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+    const recd=mTxs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+    if(lent>0||recd>0){
+      personExtra=`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;gap:8px">
+        <div class="card-inset" style="flex:1;text-align:center">
+          <div style="font-size:9px;color:var(--person);font-weight:600">LENT THIS MONTH</div>
+          <div class="mono" style="font-size:13px;font-weight:700;color:var(--person)">${fmt(lent)}</div>
+        </div>
+        <div class="card-inset" style="flex:1;text-align:center">
+          <div style="font-size:9px;color:var(--income);font-weight:600">RECEIVED BACK</div>
+          <div class="mono" style="font-size:13px;font-weight:700;color:var(--income)">${fmt(recd)}</div>
+        </div>
+      </div>`;
+    }
+  }
+
+  // Month in/out for non-person, non-CC
+  let monthExtra='';
+  if(!isPerson&&!isCC){
+    const mTxs=monthTxs(S.month).filter(t=>t.account_id===a.id);
+    const mInc=mTxs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+    const mExp=mTxs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+    if(mInc>0||mExp>0){
+      monthExtra=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+        <div class="card-inset">
+          <div style="font-size:9px;color:var(--income);font-weight:600">↑ MONTH IN</div>
+          <div class="mono" style="font-size:13px;font-weight:700;color:var(--income)">${fmt(mInc)}</div>
+        </div>
+        <div class="card-inset">
+          <div style="font-size:9px;color:var(--expense);font-weight:600">↓ MONTH OUT</div>
+          <div class="mono" style="font-size:13px;font-weight:700;color:var(--expense)">${fmt(mExp)}</div>
+        </div>
+      </div>`;
+    }
+  }
+
+  return`<div class="card" style="border-left:3px solid ${a.color}">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div style="cursor:pointer;flex:1;min-width:0" onclick="navigate('account-detail',{accId:'${a.id}'})">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:2px">
+          <div class="dot" style="background:${a.color}"></div>
+          <div style="font-family:'Syne',sans-serif;font-size:15px;font-weight:700">${a.name}</div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);padding-left:18px">${a.type.replace('_',' ').toUpperCase()}</div>
+      </div>
+      ${balDisplay}
+    </div>
+    ${ccExtra}${monthExtra}${personExtra}
+    <div style="display:flex;gap:7px;margin-top:12px">
+      <button class="edbtn" onclick="navigate('account-detail',{accId:'${a.id}'})">View</button>
+      <button class="edbtn" onclick="openEditAcc('${a.id}')">✏️ Edit</button>
+      <button class="btn btn-primary" onclick="openAddTx('${a.id}')" style="flex:2;border-radius:10px;padding:9px;font-size:13px">+ Txn</button>
+      <button class="dlbtn" style="flex:none;padding:9px 12px" onclick="confirmDelAcc('${a.id}')">🗑️</button>
+    </div>
+  </div>`;
+}
+
+// ══════════════════════════════════════════════════
+// ACCOUNT DETAIL
+// ══════════════════════════════════════════════════
+function renderAccDetail(){
+  const a=S.accounts.find(x=>x.id===S.detailAccId);
+  if(!a){navigate('accounts');return}
+  document.getElementById('hdr-title').textContent=a.name;
+  const isCC=a.type==='credit_card'&&a.billing_day;
+  const isPerson=a.type==='person';
+  let txs,navHTML='';
+
+  if(isCC){
+    const{start,end}=getCCCycle(a.billing_day,S.ccOffset);
+    txs=ccTxs(a,S.ccOffset);
+    navHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+      <button onclick="S.ccOffset--;renderAccDetail()" class="pill" style="padding:6px 12px">‹ Prev</button>
+      <span style="font-size:12px;font-weight:600;flex:1;text-align:center;color:var(--sub)">${fmtShort(start)} – ${fmtShort(end)}</span>
+      <button onclick="S.ccOffset=Math.min(0,S.ccOffset+1);renderAccDetail()" class="pill ${S.ccOffset>=0?'':''}">Next ›</button>
+    </div>`;
+  }else{
+    txs=S.transactions.filter(t=>{
+      if(!t.txn_at||t.account_id!==a.id)return false;
+      const d=new Date(t.txn_at);
+      return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`===S.month;
+    });
+    const mLabel=new Date(S.month+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+    navHTML=`<div style="font-size:12px;font-weight:600;text-align:center;color:var(--muted);padding:4px 0">${mLabel} · <span style="color:var(--accent)">change via header</span></div>`;
+  }
+
+  const inc=txs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const exp=txs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+
+  let h=`<div class="fade-up" style="display:flex;flex-direction:column;gap:12px;padding-top:12px">`;
+
+  // Header card
+  let balSection='';
+  if(isPerson){
+    const isOwed=a.balance>0,isOwing=a.balance<0;
+    balSection=`<div style="text-align:right">
+      <div class="mono" style="font-size:22px;font-weight:800;color:${isOwed?'var(--person)':isOwing?'var(--expense)':'var(--muted)'}">
+        ${isOwed?'+':isOwing?'−':''}${fmt(Math.abs(a.balance))}
+      </div>
+      <div style="font-size:12px;color:${isOwed?'var(--person)':isOwing?'var(--expense)':'var(--muted)'}">
+        ${isOwed?'They owe you':isOwing?'You owe them':'All settled'}
+      </div>
+    </div>`;
+  }else{
+    balSection=`<div style="text-align:right">
+      <div class="mono" style="font-size:22px;font-weight:800;color:${a.balance<0?'var(--expense)':'var(--accent)'}">${fmt(a.balance)}</div>
+      <div style="font-size:12px;color:var(--muted)">Balance</div>
+    </div>`;
+  }
+
+  h+=`<div class="card" style="border-left:3px solid ${a.color}">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
+      <div>
+        <div style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800">${a.name}</div>
+        <div style="font-size:12px;color:var(--muted)">${a.type.replace('_',' ').toUpperCase()}</div>
+        ${isPerson?`<div style="font-size:12px;color:var(--sub);margin-top:4px">income = lent · expense = received back</div>`:''}
+      </div>
+      ${balSection}
+    </div>
+    ${isCC&&a.credit_limit?`<div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="font-size:11px;color:var(--muted);font-weight:600">CREDIT USED · CYCLE</span>
+        <span class="mono" style="font-size:11px;color:var(--muted)">${fmt(exp)} / ${fmt(a.credit_limit)}</span>
+      </div>
+      <div style="height:6px;background:var(--surface);border-radius:3px;overflow:hidden">
+        <div style="width:${Math.min(100,a.credit_limit?exp/a.credit_limit*100:0)}%;height:100%;background:${exp/a.credit_limit>.8?'var(--expense)':exp/a.credit_limit>.5?'var(--warning)':'var(--income)'};border-radius:3px"></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">Due day ${a.billing_day} · ${daysLeft(a.billing_day)}d left</div>
+    </div>`:''}
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
+      <div class="card-inset" style="text-align:center">
+        <div style="font-size:9px;color:var(--income);font-weight:600">${isPerson?'LENT':'↑ IN'}</div>
+        <div class="mono" style="font-size:13px;font-weight:700;color:var(--income)">${fmt(inc)}</div>
+      </div>
+      <div class="card-inset" style="text-align:center">
+        <div style="font-size:9px;color:var(--expense);font-weight:600">${isPerson?'RECD':'↓ OUT'}</div>
+        <div class="mono" style="font-size:13px;font-weight:700;color:var(--expense)">${fmt(exp)}</div>
+      </div>
+      <div class="card-inset" style="text-align:center">
+        <div style="font-size:9px;color:var(--muted);font-weight:600">TXNS</div>
+        <div class="mono" style="font-size:13px;font-weight:700">${txs.length}</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="edbtn" onclick="openEditAcc('${a.id}')">✏️ Edit</button>
+      <button class="btn btn-primary" onclick="openAddTx('${a.id}')" style="flex:2;border-radius:10px;padding:9px;font-size:13px">+ Transaction</button>
+    </div>
+  </div>`;
+
+  h+=`<div>${navHTML}</div>`;
+
+  if(txs.length===0){
+    h+=`<div class="card" style="text-align:center;padding:28px;color:var(--muted)"><div style="font-size:28px;margin-bottom:8px">📝</div>No transactions this period</div>`;
+  }else{
+    h+=`<div class="card"><div class="slabel">${txs.length} Transaction${txs.length!==1?'s':''}</div>
+      <div style="display:flex;flex-direction:column;gap:0">
+        ${txs.map((t,i)=>txRowExp(t,a)+(i<txs.length-1?'<div class="sep" style="margin:8px 0"></div>':'')).join('')}
+      </div>
+    </div>`;
+  }
+  h+=`</div>`;
+  document.getElementById('main-view').innerHTML=h;
+}
+
+// ══════════════════════════════════════════════════
+// ALL TRANSACTIONS
+// ══════════════════════════════════════════════════
+function renderAllTxns(){
+  const sorted=[...S.transactions].sort((a,b)=>new Date(b.txn_at)-new Date(a.txn_at));
+  let filtered=sorted;
+  if(S.allFilter!=='all')filtered=filtered.filter(t=>t.type===S.allFilter);
+  if(S.allSearch){
+    const q=S.allSearch.toLowerCase();
+    filtered=filtered.filter(t=>(t.description||'').toLowerCase().includes(q)||(t.category||'').toLowerCase().includes(q)||(S.accounts.find(a=>a.id===t.account_id)?.name||'').toLowerCase().includes(q));
+  }
+  const inc=filtered.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const exp=filtered.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+
+  let h=`<div class="fade-up" style="display:flex;flex-direction:column;gap:12px;padding-top:12px">
+    <div>
+      <input type="search" placeholder="🔍  Search…" value="${escH(S.allSearch)}" style="margin-bottom:10px" oninput="S.allSearch=this.value;renderAllTxns()"/>
+      <div class="pills">
+        ${['all','expense','income','transfer'].map(f=>`<div class="pill ${S.allFilter===f?'active':''}" onclick="S.allFilter='${f}';renderAllTxns()">${f==='all'?'All':f==='expense'?'↓ Expense':f==='income'?'↑ Income':'→ Transfer'}</div>`).join('')}
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+      <div class="card" style="text-align:center;padding:10px 6px"><div style="font-size:9px;color:var(--income);font-weight:600;margin-bottom:3px">↑ IN</div><div class="mono" style="font-size:13px;font-weight:700;color:var(--income)">${fmt(inc)}</div></div>
+      <div class="card" style="text-align:center;padding:10px 6px"><div style="font-size:9px;color:var(--expense);font-weight:600;margin-bottom:3px">↓ OUT</div><div class="mono" style="font-size:13px;font-weight:700;color:var(--expense)">${fmt(exp)}</div></div>
+      <div class="card" style="text-align:center;padding:10px 6px"><div style="font-size:9px;color:var(--muted);font-weight:600;margin-bottom:3px">COUNT</div><div class="mono" style="font-size:13px;font-weight:700">${filtered.length}</div></div>
+    </div>`;
+
+  if(filtered.length===0){
+    h+=`<div class="card" style="text-align:center;padding:28px;color:var(--muted)"><div style="font-size:28px;margin-bottom:8px">📭</div>No transactions found</div>`;
+  }else{
+    const groups={};
+    filtered.forEach(t=>{
+      const key=new Date(t.txn_at).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+      if(!groups[key])groups[key]=[];groups[key].push(t);
+    });
+    h+=`<div class="card">`;
+    let first=true;
+    Object.entries(groups).forEach(([day,gtxs])=>{
+      if(!first)h+=`<div class="sep" style="margin:12px 0"></div>`;first=false;
+      const dInc=gtxs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+      const dExp=gtxs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+      h+=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span style="font-size:12px;font-weight:600;color:var(--muted)">${day}</span>
+        <span style="font-size:11px">${dInc>0?`<span style="color:var(--income)">+${fmt(dInc)}</span>`:''}${dInc>0&&dExp>0?' · ':''}${dExp>0?`<span style="color:var(--expense)">−${fmt(dExp)}</span>`:''}</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:0">
+        ${gtxs.map((t,i)=>txRowExp(t)+(i<gtxs.length-1?'<div class="sep" style="margin:8px 0"></div>':'')).join('')}
+      </div>`;
+    });
+    h+=`</div>`;
+  }
+  h+=`</div>`;
+  document.getElementById('main-view').innerHTML=h;
+}
+
+// ══════════════════════════════════════════════════
+// REPORTS
+// ══════════════════════════════════════════════════
+function renderReports(){
+  const mLabel=new Date(S.month+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const ccAccs=S.accounts.filter(a=>a.type==='credit_card'&&a.billing_day);
+  const personAccs=S.accounts.filter(a=>a.type==='person');
+  let h=`<div class="fade-up" style="display:flex;flex-direction:column;gap:14px;padding-top:12px">`;
+
+  // Credit card cycles
+  if(ccAccs.length>0){
+    h+=`<div class="slabel">💳 Credit Card Billing Cycles</div>`;
+    ccAccs.forEach(a=>{
+      const{start,end}=getCCCycle(a.billing_day,0);
+      const cyTxs=ccTxs(a,0);
+      const cyExp=cyTxs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+      const dl=daysLeft(a.billing_day);
+      const usage=a.credit_limit?Math.min(100,cyExp/a.credit_limit*100):0;
+      const bc=usage>80?'var(--expense)':usage>50?'var(--warning)':'var(--income)';
+      const catMap={};cyTxs.filter(t=>t.type==='expense').forEach(t=>{catMap[t.category]=(catMap[t.category]||0)+t.amount});
+      const top=Object.entries(catMap).sort((a,b)=>b[1]-a[1]).slice(0,4);
+      h+=`<div class="card" style="border-left:3px solid ${a.color}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+          <div>
+            <div style="font-family:'Syne',sans-serif;font-size:15px;font-weight:700">${a.name}</div>
+            <div style="font-size:11px;color:var(--muted)">${fmtDate(start)} → ${fmtDate(end)}</div>
+          </div>
+          <div style="text-align:right">
+            <div class="mono" style="font-size:18px;font-weight:800;color:var(--expense)">${fmt(cyExp)}</div>
+            <div style="font-size:11px;color:${dl<=5?'var(--expense)':'var(--muted)'}">Due day ${a.billing_day} · ${dl}d</div>
+          </div>
+        </div>
+        ${a.credit_limit?`<div style="height:5px;background:var(--surface);border-radius:3px;overflow:hidden;margin-bottom:5px"><div style="width:${usage}%;height:100%;background:${bc};border-radius:3px"></div></div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:10px">${usage.toFixed(0)}% · ${fmt(a.credit_limit-cyExp)} remaining</div>`:''}
+        ${top.length>0?`<div style="display:flex;flex-direction:column;gap:7px">
+          ${top.map(([cat,amt])=>`<div style="display:flex;justify-content:space-between"><span style="font-size:13px">${icon(cat)} ${cat}</span><span class="mono" style="font-size:13px;color:var(--expense)">${fmt(amt)}</span></div>`).join('')}
+        </div>`:''}
+        <button class="edbtn" style="width:100%;margin-top:10px" onclick="navigate('account-detail',{accId:'${a.id}'})">View Transactions →</button>
+      </div>`;
+    });
+  }
+
+  // People summary
+  if(personAccs.length>0){
+    h+=`<div class="slabel">🤝 People Summary</div>`;
+    const owed=personAccs.filter(a=>a.balance>0);
+    const owing=personAccs.filter(a=>a.balance<0);
+    const settled=personAccs.filter(a=>a.balance===0);
+    h+=`<div class="card">`;
+    if(owed.length>0){
+      h+=`<div style="margin-bottom:10px"><div style="font-size:11px;color:var(--person);font-weight:600;margin-bottom:6px">OWE YOU</div>
+        ${owed.map(a=>`<div style="display:flex;justify-content:space-between;padding:5px 0">
+          <span style="font-size:14px;font-weight:500">${a.name}</span>
+          <span class="mono" style="font-size:14px;color:var(--person)">+${fmt(a.balance)}</span>
+        </div>`).join('')}</div>`;
+    }
+    if(owing.length>0){
+      if(owed.length>0)h+=`<div class="sep" style="margin:8px 0"></div>`;
+      h+=`<div style="margin-bottom:10px"><div style="font-size:11px;color:var(--expense);font-weight:600;margin-bottom:6px">YOU OWE</div>
+        ${owing.map(a=>`<div style="display:flex;justify-content:space-between;padding:5px 0">
+          <span style="font-size:14px;font-weight:500">${a.name}</span>
+          <span class="mono" style="font-size:14px;color:var(--expense)">${fmt(Math.abs(a.balance))}</span>
+        </div>`).join('')}</div>`;
+    }
+    if(settled.length>0){
+      if(owed.length>0||owing.length>0)h+=`<div class="sep" style="margin:8px 0"></div>`;
+      h+=`<div style="font-size:12px;color:var(--muted)">✅ Settled: ${settled.map(a=>a.name).join(', ')}</div>`;
+    }
+    h+=`</div>`;
+  }
+
+  // Monthly summary per account
+  h+=`<div class="slabel">📊 Monthly · ${mLabel}</div>`;
+  S.accounts.forEach(a=>{
+    const txs=monthTxs(S.month).filter(t=>t.account_id===a.id);
+    const inc=txs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+    const exp=txs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+    if(txs.length===0)return;
+    const net=inc-exp;
+    h+=`<div class="card" style="border-left:3px solid ${a.color}">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px">${a.name}</div>
+        <div class="mono" style="font-size:15px;font-weight:700;color:${net>=0?'var(--income)':'var(--expense)'}">${net>=0?'+':''}${fmt(net)}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+        <div class="card-inset" style="text-align:center"><div style="font-size:9px;color:var(--income);font-weight:600">IN</div><div class="mono" style="font-size:12px;font-weight:700;color:var(--income)">${fmt(inc)}</div></div>
+        <div class="card-inset" style="text-align:center"><div style="font-size:9px;color:var(--expense);font-weight:600">OUT</div><div class="mono" style="font-size:12px;font-weight:700;color:var(--expense)">${fmt(exp)}</div></div>
+        <div class="card-inset" style="text-align:center"><div style="font-size:9px;color:var(--muted);font-weight:600">TXNS</div><div class="mono" style="font-size:12px;font-weight:700">${txs.length}</div></div>
+      </div>
+    </div>`;
+  });
+
+  h+=`</div>`;
+  document.getElementById('main-view').innerHTML=h;
+}
+
+// ══════════════════════════════════════════════════
+// TX ROW HELPERS
+// ══════════════════════════════════════════════════
+function txRowHTML(t){
+  const acc=S.accounts.find(a=>a.id===t.account_id);
+  const col=t.type==='income'?'var(--income)':t.type==='transfer'?'var(--transfer)':'var(--expense)';
+  const sign=t.type==='income'?'+':t.type==='transfer'?'→':'−';
+  const{date,time}=fmtDT(t.txn_at||t.created_at||new Date());
+  return`<div class="tx-row" onclick="openTxDetail('${t.id}')">
+    <div class="tx-icon">${icon(t.category)}</div>
+    <div style="flex:1;min-width:0">
+      <div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t.description||t.category}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:1px">${acc?acc.name:''} · ${date} ${time}</div>
+    </div>
+    <div class="mono" style="font-size:14px;font-weight:700;color:${col};flex-shrink:0">${sign}${fmt(t.amount)}</div>
+  </div>`;
+}
+
+function txRowExp(t,contextAcc){
+  const acc=S.accounts.find(a=>a.id===t.account_id);
+  const toAcc=t.to_account_id?S.accounts.find(a=>a.id===t.to_account_id):null;
+  const isPerson=(contextAcc||acc)?.type==='person';
+  const col=t.type==='income'?'var(--income)':t.type==='transfer'?'var(--transfer)':'var(--expense)';
+  const sign=t.type==='income'?'+':t.type==='transfer'?'→':'−';
+  const{date,time}=fmtDT(t.txn_at||t.created_at||new Date());
+  const isExp=S.expandedTx===t.id;
+  const bc=t.type==='income'?'bi':t.type==='transfer'?'bt':'be';
+  const typeLabel=isPerson&&t.type!=='transfer'?PERSON_LABELS[t.type]:t.type.toUpperCase();
+  return`<div>
+    <div class="tx-row" onclick="toggleExp('${t.id}')">
+      <div class="tx-icon">${icon(t.category)}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t.description||t.category}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:1px">${acc?acc.name:''}${toAcc?' → '+toAcc.name:''}</div>
+        <div style="font-size:11px;color:var(--muted)">${date} <span style="color:var(--accent);font-weight:600">${time}</span></div>
+        <span class="badge ${bc}" style="margin-top:3px">${typeLabel}</span>
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div class="mono" style="font-size:14px;font-weight:700;color:${col}">${sign}${fmt(t.amount)}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px">${isExp?'▲':'▼'}</div>
+      </div>
+    </div>
+    ${isExp?`<div class="row-actions">
+      <button class="edbtn" onclick="openEditTx('${t.id}');event.stopPropagation()">✏️ Edit</button>
+      <button class="dlbtn" onclick="confirmDelTx('${t.id}');event.stopPropagation()">🗑️ Delete</button>
+    </div>`:''}
+  </div>`;
+}
+function toggleExp(id){S.expandedTx=S.expandedTx===id?null:id;renderView()}
+
+// ══════════════════════════════════════════════════
+// ACCOUNT MODALS
+// ══════════════════════════════════════════════════
+function colorDots(sel){
+  return COLORS.map(c=>`<div data-color="${c}" onclick="pickColor('${c}')" style="width:30px;height:30px;border-radius:50%;background:${c};cursor:pointer;border:3px solid ${c===sel?'#fff':'transparent'};transform:${c===sel?'scale(1.15)':'scale(1)'};transition:all .18s;flex-shrink:0"></div>`).join('');
+}
+function pickColor(c){
+  S.pickedColor=c;
+  document.querySelectorAll('[data-color]').forEach(el=>{
+    el.style.borderColor=el.dataset.color===c?'#fff':'transparent';
+    el.style.transform=el.dataset.color===c?'scale(1.15)':'scale(1)';
+  });
+}
+
+function accFormHTML(a=null){
+  const isEdit=!!a;
+  S.pickedColor=a?.color||COLORS[0];
+  return`<h3 class="hd" style="font-size:18px;margin-bottom:18px">${isEdit?'Edit':'New'} Account</h3>
+    <div style="display:flex;flex-direction:column;gap:13px">
+      <div><label>Account Name</label><input type="text" id="an" value="${escH(a?.name||'')}" placeholder="e.g. HDFC Savings"/></div>
+      <div><label>Type</label><select id="at" onchange="toggleCC()">
+        ${ACC_TYPES.map(t=>`<option value="${t.v}" ${t.v===(a?.type||'bank')?'selected':''}>${t.l}</option>`).join('')}
+      </select></div>
+      <div><label>${isEdit?'Balance Override':'Opening Balance'} (₹)</label>
+        <input type="number" id="ab" value="${a?.balance||0}" inputmode="decimal"/>
+        ${isEdit?`<div style="font-size:11px;color:var(--muted);margin-top:4px">⚠️ Only change for corrections. Use transactions normally.</div>`:''}
+      </div>
+      <div id="cf" style="display:${a?.type==='credit_card'?'flex':'none'};flex-direction:column;gap:12px">
+        <div><label>Credit Limit (₹)</label><input type="number" id="acl" value="${a?.credit_limit||''}" inputmode="decimal"/></div>
+        <div><label>Billing Day (1–28)</label><input type="number" id="abd" value="${a?.billing_day||''}" min="1" max="28" inputmode="numeric"/>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">Day 5 = cycle 6th prev month → 5th this/next</div>
+        </div>
+      </div>
+      <div id="person-hint" style="display:${a?.type==='person'?'block':'none'}">
+        <div style="background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.25);border-radius:10px;padding:12px;font-size:12px;color:var(--sub)">
+          <strong style="color:var(--person)">Person account</strong> tracks money lent/borrowed.<br/>
+          <span style="color:var(--muted)">Balance positive = they owe you · negative = you owe them</span><br/>
+          <span style="color:var(--muted)">Use <strong>Transfer</strong> transactions to move money to/from a person account.</span>
+        </div>
+      </div>
+      <div><label>Color</label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">${colorDots(S.pickedColor)}</div></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button class="btn btn-ghost" onclick="closeModal()" style="flex:1">Cancel</button>
+      <button class="btn btn-primary" onclick="${isEdit?`submitEditAcc('${a.id}')`:'submitAddAcc()'}" style="flex:2">${isEdit?'Save Changes':'Add Account'}</button>
+    </div>`;
+}
+
+function toggleCC(){
+  const v=document.getElementById('at').value;
+  const cf=document.getElementById('cf');if(cf)cf.style.display=v==='credit_card'?'flex':'none';
+  const ph=document.getElementById('person-hint');if(ph)ph.style.display=v==='person'?'block':'none';
+}
+function openAddAcc(){openModal(accFormHTML())}
+function openEditAcc(id){const a=S.accounts.find(x=>x.id===id);if(!a)return;openModal(accFormHTML(a))}
+
+async function submitAddAcc(){
+  const name=(document.getElementById('an').value||'').trim();
+  const type=document.getElementById('at').value;
+  const bal=parseFloat(document.getElementById('ab').value)||0;
+  if(!name){toast('Enter account name','err');return}
+  const data={name,type,balance:bal,color:S.pickedColor,currency:'INR'};
+  if(type==='credit_card'){
+    const lim=parseFloat(document.getElementById('acl').value)||null;
+    const bday=parseInt(document.getElementById('abd').value)||null;
+    if(lim)data.credit_limit=lim;if(bday&&bday>=1&&bday<=28)data.billing_day=bday;
+  }
+  try{await dbAddAcc(data);closeModal();toast('Account added!','ok');renderAccs()}catch(e){toast(e.message,'err')}
+}
+async function submitEditAcc(id){
+  const name=(document.getElementById('an').value||'').trim();
+  const type=document.getElementById('at').value;
+  const bal=parseFloat(document.getElementById('ab').value)||0;
+  if(!name){toast('Enter account name','err');return}
+  const data={name,type,balance:bal,color:S.pickedColor};
+  if(type==='credit_card'){
+    data.credit_limit=parseFloat(document.getElementById('acl').value)||null;
+    data.billing_day=parseInt(document.getElementById('abd').value)||null;
+  }
+  try{await dbEditAcc(id,data);closeModal();toast('Updated!','ok');renderView()}catch(e){toast(e.message,'err')}
+}
+function confirmDelAcc(id){
+  const a=S.accounts.find(x=>x.id===id);if(!a)return;
+  openModal(`<h3 class="hd" style="font-size:18px;margin-bottom:10px">Delete Account?</h3>
+    <p style="color:var(--sub);font-size:14px;margin-bottom:20px"><strong style="color:var(--text)">${a.name}</strong> and all its transactions will be permanently deleted.</p>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-ghost" onclick="closeModal()" style="flex:1">Cancel</button>
+      <button onclick="submitDelAcc('${id}')" class="btn" style="flex:1;background:var(--expense);color:#fff">Delete</button>
+    </div>`);
+}
+async function submitDelAcc(id){
+  try{await dbDelAcc(id);closeModal();toast('Deleted','ok');
+    if(S.page==='account-detail')navigate('accounts');else renderView()}catch(e){toast(e.message,'err')}
+}
+
+// ══════════════════════════════════════════════════
+// TRANSACTION MODALS
+// ══════════════════════════════════════════════════
+function txFormHTML(opts={}){
+  const{type='expense',amount='',accId='',toAccId='',category='Food',description='',dateStr='',timeStr='',editId=null}=opts;
+  const defDate=dateStr||nowDate();
+  const defTime=timeStr||nowTime();
+  const acc=S.accounts.find(a=>a.id===accId);
+  const isPerson=acc?.type==='person';
+  const accOpts=S.accounts.map(a=>`<option value="${a.id}" ${a.id===accId?'selected':''}>${a.name} (${a.type.replace('_',' ')})</option>`).join('');
+  const toOpts=S.accounts.map(a=>`<option value="${a.id}" ${a.id===toAccId?'selected':''}>${a.name}</option>`).join('');
+  const catOpts=CATS.map(c=>`<option value="${c}" ${c===category?'selected':''}>${icon(c)} ${c}</option>`).join('');
+  const typeToggleHTML=['expense','income','transfer'].map(tp=>{
+    let lbl=tp==='expense'?'↓ Expense':tp==='income'?'↑ Income':'→ Transfer';
+    if(isPerson&&tp==='income')lbl='💸 Lent';
+    if(isPerson&&tp==='expense')lbl='✅ Received';
+    const active=tp===type;
+    const bg=active?(tp==='expense'?'var(--expense)':tp==='income'?'var(--income)':'var(--transfer)'):'var(--surface)';
+    const fg=active?'#fff':'var(--muted)';
+    return`<div id="tt-${tp}" onclick="setTxType('${tp}')" style="flex:1;text-align:center;padding:9px 4px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;transition:all .18s;user-select:none;-webkit-user-select:none;background:${bg};color:${fg};border:1.5px solid ${active?'transparent':'var(--border)'}">${lbl}</div>`;
+  }).join('');
+
+  return`<h3 class="hd" style="font-size:18px;margin-bottom:14px">${editId?'Edit':'New'} Transaction</h3>
+    <div style="display:flex;gap:6px;margin-bottom:14px">${typeToggleHTML}</div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div><label>Amount (₹)</label><input type="number" id="ta" value="${amount}" placeholder="0.00" inputmode="decimal"/></div>
+      <div><label>From Account</label><select id="tac" onchange="onAccChange()">${accOpts}</select></div>
+      <div id="tow" style="display:${type==='transfer'?'block':'none'}"><label>To Account</label><select id="toac">${toOpts}</select></div>
+      <div id="tcw" style="display:${type==='transfer'?'none':'block'}"><label>Category</label><select id="tc">${catOpts}</select></div>
+      <div><label>Description</label><input type="text" id="td" value="${escH(description)}" placeholder="Optional…"/></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><label>Date</label><input type="date" id="tdate" value="${defDate}"/></div>
+        <div><label>Time</label><input type="time" id="ttime" value="${defTime}"/></div>
+      </div>
+      <div id="person-tx-hint" style="display:${isPerson?'block':'none'}">
+        <div style="background:rgba(167,139,250,.08);border:1px solid rgba(167,139,250,.2);border-radius:9px;padding:10px 12px;font-size:12px;color:var(--sub)">
+          💸 <strong style="color:var(--person)">Lent / Paid for them</strong> → they owe you more (income type)<br/>
+          ✅ <strong style="color:var(--income)">Received / They repaid</strong> → reduces what they owe (expense type)<br/>
+          💡 Tip: Use <strong>Transfer</strong> to move cash between accounts while tracking the person debt.
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:18px">
+      <button class="btn btn-ghost" onclick="closeModal()" style="flex:1">Cancel</button>
+      <button class="btn btn-primary" onclick="${editId?`submitEditTx('${editId}')`:'submitAddTx()'}" style="flex:2">${editId?'Save':'Add'}</button>
+    </div>`;
+}
+
+function onAccChange(){
+  const accId=document.getElementById('tac')?.value;
+  const acc=S.accounts.find(a=>a.id===accId);
+  const isPerson=acc?.type==='person';
+  const hint=document.getElementById('person-tx-hint');
+  if(hint)hint.style.display=isPerson?'block':'none';
+  // Update type button labels
+  const iEl=document.getElementById('tt-income');const eEl=document.getElementById('tt-expense');
+  if(iEl)iEl.textContent=isPerson?'💸 Lent':'↑ Income';
+  if(eEl)eEl.textContent=isPerson?'✅ Received':'↓ Expense';
+}
+
+function setTxType(tp){
+  S.txType=tp;
+  const cols={expense:'var(--expense)',income:'var(--income)',transfer:'var(--transfer)'};
+  const accId=document.getElementById('tac')?.value;
+  const acc=S.accounts.find(a=>a.id===accId);
+  const isPerson=acc?.type==='person';
+  ['expense','income','transfer'].forEach(t=>{
+    const el=document.getElementById('tt-'+t);if(!el)return;
+    if(t===tp){el.style.background=cols[t];el.style.color='#fff';el.style.borderColor='transparent'}
+    else{el.style.background='var(--surface)';el.style.color='var(--muted)';el.style.borderColor='var(--border)'}
+    if(isPerson){
+      if(t==='income')el.textContent=t===tp?'💸 Lent':'💸 Lent';
+      if(t==='expense')el.textContent=t===tp?'✅ Received':'✅ Received';
+      if(t==='transfer')el.textContent='→ Transfer';
+    }else{
+      if(t==='income')el.textContent='↑ Income';
+      if(t==='expense')el.textContent='↓ Expense';
+      if(t==='transfer')el.textContent='→ Transfer';
+    }
+  });
+  const tw=document.getElementById('tow');if(tw)tw.style.display=tp==='transfer'?'block':'none';
+  const cw=document.getElementById('tcw');if(cw)cw.style.display=tp==='transfer'?'none':'block';
+}
+
+function openAddTx(preAccId){
+  if(S.accounts.length===0){toast('Add an account first','err');navigate('accounts');return}
+  S.txType='expense';
+  openModal(txFormHTML({type:'expense',accId:preAccId||S.accounts[0]?.id||''}));
+  setTxType('expense');
+}
+
+function openEditTx(id){
+  const tx=S.transactions.find(t=>t.id===id);if(!tx)return;
+  S.txType=tx.type;
+  const dt=tx.txn_at?new Date(tx.txn_at):new Date();
+  openModal(txFormHTML({
+    type:tx.type,amount:tx.amount,accId:tx.account_id,toAccId:tx.to_account_id||'',
+    category:tx.category||'Food',description:tx.description||'',
+    dateStr:dt.toISOString().slice(0,10),
+    timeStr:dt.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false}),
+    editId:id
+  }));
+  setTxType(tx.type);
+}
+
+async function submitAddTx(){
+  const amount=parseFloat(document.getElementById('ta').value);
+  const accId=document.getElementById('tac').value;
+  const dateStr=document.getElementById('tdate').value;
+  const timeStr=document.getElementById('ttime').value;
+  const desc=(document.getElementById('td').value||'').trim();
+  if(!amount||amount<=0){toast('Enter valid amount','err');return}
+  if(!accId){toast('Select account','err');return}
+  const data={account_id:accId,amount,type:S.txType,txn_at:buildTxnAt(dateStr,timeStr),description:desc};
+  if(S.txType==='transfer'){
+    const toId=document.getElementById('toac').value;
+    if(toId===accId){toast('Choose different target','err');return}
+    data.to_account_id=toId;data.category='Transfer';
+  }else{data.category=document.getElementById('tc').value}
+  try{await dbAddTx(data);closeModal();toast('Added!','ok');renderView()}catch(e){toast(e.message,'err')}
+}
+
+async function submitEditTx(id){
+  const amount=parseFloat(document.getElementById('ta').value);
+  const accId=document.getElementById('tac').value;
+  const dateStr=document.getElementById('tdate').value;
+  const timeStr=document.getElementById('ttime').value;
+  const desc=(document.getElementById('td').value||'').trim();
+  if(!amount||amount<=0){toast('Enter valid amount','err');return}
+  const data={account_id:accId,amount,type:S.txType,txn_at:buildTxnAt(dateStr,timeStr),description:desc};
+  if(S.txType==='transfer'){
+    const toId=document.getElementById('toac').value;
+    if(toId===accId){toast('Choose different target','err');return}
+    data.to_account_id=toId;data.category='Transfer';
+  }else{data.category=document.getElementById('tc').value}
+  try{await dbEditTx(id,data);closeModal();toast('Updated!','ok');renderView()}catch(e){toast(e.message,'err')}
+}
+
+function openTxDetail(id){
+  const tx=S.transactions.find(t=>t.id===id);if(!tx)return;
+  const acc=S.accounts.find(a=>a.id===tx.account_id);
+  const toAcc=tx.to_account_id?S.accounts.find(a=>a.id===tx.to_account_id):null;
+  const isPerson=acc?.type==='person';
+  const col=tx.type==='income'?'var(--income)':tx.type==='transfer'?'var(--transfer)':'var(--expense)';
+  const sign=tx.type==='income'?'+':tx.type==='transfer'?'→':'−';
+  const{date,time}=fmtDT(tx.txn_at||tx.created_at||new Date());
+  const bc=tx.type==='income'?'bi':tx.type==='transfer'?'bt':'be';
+  const typeLabel=isPerson&&tx.type!=='transfer'?PERSON_LABELS[tx.type]:tx.type.toUpperCase();
+  openModal(`<h3 class="hd" style="font-size:18px;margin-bottom:16px">Transaction Detail</h3>
+    <div class="card" style="margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+        <div class="tx-icon" style="width:48px;height:48px;border-radius:14px;font-size:24px">${icon(tx.category)}</div>
+        <div><div style="font-weight:700;font-size:16px">${tx.description||tx.category}</div><span class="badge ${bc}" style="margin-top:4px">${typeLabel}</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:9px;font-size:14px">
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Amount</span><span class="mono" style="font-weight:800;color:${col};font-size:17px">${sign}${fmt(tx.amount)}</span></div>
+        <div class="sep"></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Account</span><span style="font-weight:600">${acc?acc.name:'–'}</span></div>
+        ${toAcc?`<div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">To</span><span style="font-weight:600">${toAcc.name}</span></div>`:''}
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Category</span><span style="font-weight:600">${icon(tx.category)} ${tx.category}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Date</span><span style="font-weight:600">${date}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Time</span><span style="font-weight:600;color:var(--accent)">${time}</span></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-ghost" onclick="closeModal()" style="flex:1">Close</button>
+      <button onclick="closeModal();openEditTx('${id}')" class="edbtn" style="flex:1;padding:14px;border-radius:12px">✏️ Edit</button>
+      <button onclick="confirmDelTx('${id}')" class="dlbtn" style="flex:1;padding:14px;border-radius:12px">🗑️</button>
+    </div>`);
+}
+
+function confirmDelTx(id){
+  const tx=S.transactions.find(t=>t.id===id);if(!tx)return;
+  openModal(`<h3 class="hd" style="font-size:18px;margin-bottom:10px">Delete Transaction?</h3>
+    <p style="color:var(--sub);font-size:14px;margin-bottom:20px"><strong style="color:var(--text)">${tx.description||tx.category}</strong> · ${fmt(tx.amount)}<br/>Balance will be reversed.</p>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-ghost" onclick="closeModal()" style="flex:1">Cancel</button>
+      <button onclick="submitDelTx('${id}')" class="btn" style="flex:1;background:var(--expense);color:#fff">Delete</button>
+    </div>`);
+}
+async function submitDelTx(id){
+  try{await dbDelTx(id);closeModal();toast('Deleted','ok');S.expandedTx=null;renderView()}catch(e){toast(e.message,'err')}
+}
+
+// ══════════════════════════════════════════════════
+// EMAIL BOT
+// ══════════════════════════════════════════════════
+const BOT={step:'idle',apiKey:'',rawText:'',selAcc:'',expenses:[],logs:[],err:''};
+function renderEmailBot(){
+  if(!BOT.apiKey)BOT.apiKey=localStorage.getItem('fl_anth_key')||'';
+  if(!BOT.selAcc&&S.accounts.length>0)BOT.selAcc=S.accounts[0].id;
+  const mv=document.getElementById('main-view');
+  if(BOT.step==='idle'||BOT.step==='extracting')mv.innerHTML=botIdleHTML();
+  else if(BOT.step==='review')mv.innerHTML=botReviewHTML();
+  else if(BOT.step==='saving'||BOT.step==='done')mv.innerHTML=botEndHTML();
+}
+function botProg(){
+  const steps=['idle','extracting','review','saving','done'];const cur=steps.indexOf(BOT.step);
+  return`<div style="display:flex;gap:4px;margin-bottom:16px">${steps.map((s,i)=>`<div style="flex:1;height:3px;border-radius:2px;background:${i===cur?'var(--accent)':i<cur?'rgba(245,158,11,.35)':'var(--border)'}"></div>`).join('')}</div>`;
+}
+function botIdleHTML(){
+  return`<div class="fade-up" style="display:flex;flex-direction:column;gap:14px;padding-top:12px">
+    <div class="card" style="background:linear-gradient(135deg,#1a1a38,#1a2038)">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><span style="font-size:28px">📧</span>
+        <div><div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:800">Email / SMS Bot</div>
+          <div style="font-size:12px;color:var(--muted)">Paste any bank SMS or email · AI extracts transactions</div>
+        </div>
+      </div>${botProg()}
+    </div>
+    <div class="card">
+      <div class="slabel">🔑 Anthropic API Key</div>
+      <input type="password" id="bot-key" value="${escH(BOT.apiKey)}" placeholder="sk-ant-…" oninput="BOT.apiKey=this.value" style="margin-bottom:5px"/>
+      <div style="font-size:11px;color:var(--muted)">console.anthropic.com → API Keys (free credits on signup)</div>
+    </div>
+    <div class="card">
+      <div class="slabel">📋 Paste Bank SMS / Email Text</div>
+      <textarea id="bot-text" rows="7" style="background:var(--surface);border:1.5px solid var(--border);border-radius:12px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:12px 14px;width:100%;outline:none;resize:vertical;line-height:1.6;transition:border-color .2s;box-sizing:border-box" placeholder="Paste any text — bank SMSes, UPI alerts, credit card notifications, email bodies…&#10;&#10;You can paste multiple messages at once." oninput="BOT.rawText=this.value">${escH(BOT.rawText)}</textarea>
+    </div>
+    <div class="card">
+      <label>Save To Account</label>
+      <select id="bot-acc" onchange="BOT.selAcc=this.value">
+        ${S.accounts.length===0?'<option value="">— Add accounts first —</option>':S.accounts.map(a=>`<option value="${a.id}" ${a.id===BOT.selAcc?'selected':''}>${a.name}</option>`).join('')}
+      </select>
+    </div>
+    ${BOT.err?`<div style="background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.3);border-radius:10px;padding:10px 13px;font-size:13px;color:var(--expense)">❌ ${BOT.err}</div>`:''}
+    <button class="btn btn-primary" onclick="botExtract()" ${BOT.step==='extracting'?'disabled':''}>
+      ${BOT.step==='extracting'?'<span class="spinner"></span>  Extracting…':'🤖 Extract Transactions with AI'}
+    </button>
+    ${BOT.step==='extracting'&&BOT.logs.length>0?`<div class="card">${botLogHTML()}</div>`:''}
+    <div class="card" style="background:rgba(245,158,11,.04);border-color:rgba(245,158,11,.15)">
+      <div class="slabel" style="color:var(--accent)">How it works</div>
+      <div style="display:flex;flex-direction:column;gap:7px;font-size:13px;color:var(--sub)">
+        <div>1️⃣ Paste any SMS, email, UPI alert — any raw text</div>
+        <div>2️⃣ AI extracts transactions with amounts, merchants, categories</div>
+        <div>3️⃣ Review and edit before anything saves</div>
+        <div>4️⃣ One tap saves to your Supabase database</div>
+      </div>
+    </div>
+  </div>`;
+}
+function botReviewHTML(){
+  const sel=BOT.expenses.filter(e=>e._sel);
+  const selExp=sel.filter(e=>e.type==='expense').reduce((s,e)=>s+e.amount,0);
+  return`<div class="fade-up" style="display:flex;flex-direction:column;gap:12px;padding-top:12px">
+    ${botProg()}
+    <div class="card" style="background:linear-gradient(135deg,#1a1a38,#20203c)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div><div class="slabel" style="padding:0">Selected Expense</div><div class="mono" style="font-size:20px;font-weight:800;color:var(--accent)">${fmt(selExp)}</div></div>
+        <div style="text-align:right"><div class="slabel" style="padding:0">Selected</div><div class="mono" style="font-size:20px;font-weight:800">${sel.length}<span style="font-size:13px;color:var(--muted)">/${BOT.expenses.length}</span></div></div>
+      </div>
+      <div><label>Save To</label><select onchange="BOT.selAcc=this.value;renderEmailBot()">
+        ${S.accounts.map(a=>`<option value="${a.id}" ${a.id===BOT.selAcc?'selected':''}>${a.name}</option>`).join('')}
+      </select></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="slabel" style="padding:0">Review &amp; Edit Before Saving</div>
+      <div style="display:flex;gap:6px">
+        <button class="btn-sm" onclick="BOT.expenses=BOT.expenses.map(e=>({...e,_sel:true}));renderEmailBot()" style="background:rgba(16,185,129,.15);color:var(--income)">All</button>
+        <button class="btn-sm" onclick="BOT.expenses=BOT.expenses.map(e=>({...e,_sel:false}));renderEmailBot()" style="background:var(--surface);color:var(--muted)">None</button>
+      </div>
+    </div>
+    ${BOT.expenses.length===0?`<div class="card" style="text-align:center;padding:32px;color:var(--muted)"><div style="font-size:32px;margin-bottom:10px">🤷</div>No transactions found<br/><button class="btn btn-ghost" onclick="BOT.step='idle';renderEmailBot()" style="margin-top:14px;width:auto;padding:9px 24px">← Try Again</button></div>`
+    :`<div style="display:flex;flex-direction:column;gap:10px">${BOT.expenses.map(e=>botCard(e)).join('')}</div>`}
+    ${BOT.expenses.length>0?`<div style="display:flex;gap:10px">
+      <button class="btn btn-ghost" onclick="BOT.step='idle';renderEmailBot()" style="flex:1">← Back</button>
+      <button class="btn btn-primary" onclick="botSave()" style="flex:2" ${sel.length===0?'disabled':''}>💾 Save ${sel.length} Transaction${sel.length!==1?'s':''}</button>
+    </div>`:''}
+  </div>`;
+}
+function botCard(e){
+  const col=e.type==='income'?'var(--income)':e.type==='transfer'?'var(--transfer)':'var(--expense)';
+  const sign=e.type==='income'?'+':e.type==='transfer'?'→':'−';
+  const bc=e.type==='income'?'bi':e.type==='transfer'?'bt':'be';
+  const iS='background:var(--surface);border:1px solid var(--border);border-radius:9px;color:var(--text);font-family:"DM Sans",sans-serif;font-size:13px;padding:9px 11px;outline:none;box-sizing:border-box;width:100%;-webkit-appearance:none;appearance:none';
+  const catOpts=CATS.map(c=>`<option value="${c}" ${c===e.category?'selected':''}>${icon(c)} ${c}</option>`).join('');
+  return`<div style="background:var(--card);border:1px solid ${e._sel?col:'var(--border)'};border-radius:16px;padding:14px;opacity:${e._sel?1:.5};transition:all .2s;border-left:3px solid ${col}">
+    <div style="display:flex;gap:10px;align-items:flex-start">
+      <button onclick="BOT.expenses=BOT.expenses.map(x=>x._id==='${e._id}'?{...x,_sel:!x._sel}:x);renderEmailBot()" style="width:24px;height:24px;border-radius:6px;border:2px solid ${e._sel?'var(--accent)':'var(--border)'};background:${e._sel?'rgba(245,158,11,.15)':'none'};color:var(--accent);font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;margin-top:1px;padding:0;font-family:'DM Sans',sans-serif">${e._sel?'✓':''}</button>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span class="badge ${bc}">${e.type.toUpperCase()}</span>
+          <span class="mono" style="font-size:16px;font-weight:800;color:${col}">${sign}${fmt(e.amount)}</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:7px">
+          <input style="${iS}" value="${escH(e.description)}" placeholder="Description" oninput="BOT.expenses=BOT.expenses.map(x=>x._id==='${e._id}'?{...x,description:this.value}:x)"/>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+            <input type="number" style="${iS}" value="${e.amount}" oninput="BOT.expenses=BOT.expenses.map(x=>x._id==='${e._id}'?{...x,amount:parseFloat(this.value)||0}:x)"/>
+            <select style="${iS};background-image:url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237878a8' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E&quot;);background-repeat:no-repeat;background-position:right 8px center;background-size:14px;padding-right:28px" onchange="BOT.expenses=BOT.expenses.map(x=>x._id==='${e._id}'?{...x,type:this.value}:x)">
+              <option value="expense" ${e.type==='expense'?'selected':''}>↓ Expense</option>
+              <option value="income"  ${e.type==='income'?'selected':''}>↑ Income</option>
+              <option value="transfer"${e.type==='transfer'?'selected':''}>→ Transfer</option>
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+            <select style="${iS};background-image:url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237878a8' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E&quot;);background-repeat:no-repeat;background-position:right 8px center;background-size:14px;padding-right:28px" onchange="BOT.expenses=BOT.expenses.map(x=>x._id==='${e._id}'?{...x,category:this.value}:x)">${catOpts}</select>
+            <input type="date" style="${iS};color-scheme:dark" value="${e.date}" oninput="BOT.expenses=BOT.expenses.map(x=>x._id==='${e._id}'?{...x,date:this.value}:x)"/>
+          </div>
+          <input type="time" style="${iS};color-scheme:dark" value="${e.time}" oninput="BOT.expenses=BOT.expenses.map(x=>x._id==='${e._id}'?{...x,time:this.value}:x)"/>
+        </div>
+      </div>
+    </div>
+    <button onclick="BOT.expenses=BOT.expenses.filter(x=>x._id!=='${e._id}');renderEmailBot()" style="width:100%;margin-top:10px;background:rgba(244,63,94,.08);border:1px solid rgba(244,63,94,.2);border-radius:9px;color:var(--expense);padding:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif">🗑️ Remove</button>
+  </div>`;
+}
+function botEndHTML(){
+  const ok=BOT.logs.filter(l=>l.msg.startsWith('  ✅')).length;
+  return`<div class="fade-up" style="display:flex;flex-direction:column;gap:14px;padding-top:12px">
+    ${botProg()}
+    ${BOT.step==='done'?`<div class="card" style="text-align:center;padding:32px">
+      <div style="font-size:48px;margin-bottom:12px">🎉</div>
+      <div style="font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--income);margin-bottom:6px">Import Complete!</div>
+      <div style="font-size:14px;color:var(--sub)">${ok} transaction${ok!==1?'s':''} saved</div>
+    </div>
+    <button class="btn btn-primary" onclick="BOT.step='idle';BOT.expenses=[];BOT.logs=[];BOT.rawText='';BOT.err='';renderEmailBot()">🔄 Extract More</button>
+    <button class="btn btn-ghost" onclick="navigate('dashboard')">← Dashboard</button>`:
+    `<div class="card"><div style="font-size:15px;font-weight:700;margin-bottom:12px">💾 Saving…</div>${botLogHTML()}</div>`}
+    <div class="card"><div class="slabel">Activity Log</div>${botLogHTML()}</div>
+  </div>`;
+}
+function botLogHTML(){
+  if(BOT.logs.length===0)return'<div style="font-size:13px;color:var(--muted)">Waiting…</div>';
+  return`<div style="max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:4px">
+    ${BOT.logs.map(l=>`<div style="display:flex;gap:8px;font-size:12px"><span class="mono" style="color:var(--faint);flex-shrink:0">${l.t}</span><span style="color:var(--sub)">${l.msg}</span></div>`).join('')}
+  </div>`;
+}
+function botLog(msg){BOT.logs.push({t:new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),msg});if(BOT.step==='extracting'||BOT.step==='saving')renderEmailBot()}
+
+async function botExtract(){
+  const keyEl=document.getElementById('bot-key');const textEl=document.getElementById('bot-text');const accEl=document.getElementById('bot-acc');
+  if(keyEl)BOT.apiKey=keyEl.value.trim();if(textEl)BOT.rawText=textEl.value.trim();if(accEl)BOT.selAcc=accEl.value;
+  if(!BOT.apiKey){BOT.err='Enter your Anthropic API key';renderEmailBot();return}
+  if(!BOT.rawText){BOT.err='Paste some bank SMS or email text first';renderEmailBot();return}
+  if(S.accounts.length===0){BOT.err='Add at least one account first';renderEmailBot();return}
+  try{localStorage.setItem('fl_anth_key',BOT.apiKey)}catch(_){}
+  BOT.err='';BOT.logs=[];BOT.step='extracting';renderEmailBot();
+  botLog('🤖 Sending to Claude AI…');
+  try{
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':BOT.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',max_tokens:4000,
+        system:`Extract ALL financial transactions from the text. Return ONLY a valid JSON array. No markdown, no explanation.
+Format: [{"description":"Merchant","amount":1234.56,"type":"expense","category":"Food","date":"yyyy-MM-dd","time":"HH:mm"}]
+type: expense|income|transfer. category: ${CATS.join(',')}. Today: ${nowDate()}. Return [] if none found.`,
+        messages:[{role:'user',content:`Extract transactions:\n\n${BOT.rawText}`}]
+      })
+    });
+    const data=await resp.json();
+    if(data.error)throw new Error(data.error.message||'API error');
+    botLog('✅ Claude responded');
+    const raw=data.content?.filter(b=>b.type==='text').map(b=>b.text).join('')||'[]';
+    let parsed=[];
+    for(const fn of[()=>JSON.parse(raw.trim()),()=>{const m=raw.match(/\[[\s\S]*\]/);if(m)return JSON.parse(m[0]);throw 0},()=>{const m=raw.match(/```(?:json)?\s*([\s\S]*?)```/);if(m)return JSON.parse(m[1]);throw 0}]){
+      try{parsed=fn();if(Array.isArray(parsed))break}catch(_){}
+    }
+    if(!Array.isArray(parsed))parsed=[];
+    botLog(`📊 Found ${parsed.length} transaction(s)`);
+    BOT.expenses=parsed.map((e,i)=>({...e,_id:'b'+i,_sel:true,amount:Math.abs(parseFloat(e.amount)||0),date:e.date||nowDate(),time:e.time||'12:00',type:['expense','income','transfer'].includes(e.type)?e.type:'expense',category:CATS.includes(e.category)?e.category:'Other',description:(e.description||'').trim()||'Transaction'})).filter(e=>e.amount>0);
+    BOT.step='review';renderEmailBot();
+  }catch(e){botLog('❌ '+e.message);BOT.err=e.message;BOT.step='idle';renderEmailBot()}
+}
+
+async function botSave(){
+  const toSave=BOT.expenses.filter(e=>e._sel);
+  if(!toSave.length||!BOT.selAcc){BOT.err='Select transactions and account';renderEmailBot();return}
+  BOT.err='';BOT.logs=[];BOT.step='saving';renderEmailBot();
+  botLog(`💾 Saving ${toSave.length} transaction(s)…`);
+  let ok=0,fail=0;
+  for(const e of toSave){
+    try{
+      await dbAddTx({account_id:BOT.selAcc,amount:e.amount,type:e.type,category:e.category,description:e.description,txn_at:buildTxnAt(e.date,e.time)});
+      botLog(`  ✅ ${e.description} — ${fmt(e.amount)}`);ok++;
+    }catch(err){botLog(`  ❌ ${e.description}`);fail++}
+  }
+  botLog(`🎉 Done! ${ok} saved${fail?`, ${fail} failed`:''}`);
+  BOT.step='done';renderEmailBot();
+}
+
+// ══════════════════════════════════════════════════
+// MODAL & TOAST
+// ══════════════════════════════════════════════════
+function openModal(html){document.getElementById('mc').innerHTML=html;document.getElementById('modal').classList.add('open');document.body.style.overflow='hidden'}
+function closeModal(){document.getElementById('modal').classList.remove('open');document.body.style.overflow=''}
+let _tt;
+function toast(msg,type='info'){
+  const el=document.getElementById('toast');
+  el.textContent=(type==='err'?'❌ ':type==='ok'?'✅ ':'ℹ️ ')+msg;
+  el.style.borderColor=type==='err'?'rgba(244,63,94,.4)':type==='ok'?'rgba(16,185,129,.4)':'var(--border)';
+  el.classList.add('show');clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('show'),3200);
+}
+
+// ══════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════
+(async function init(){
+  const url=localStorage.getItem('fl_url');
+  const key=localStorage.getItem('fl_key');
+  if(url)document.getElementById('su').value=url;
+  if(key)document.getElementById('sk').value=key;
+
+  if(url&&key){
+    try{
+      db=supabase.createClient(url,key);
+      const{data:{session}}=await db.auth.getSession();
+      if(session?.user){
+        CU=session.user;
+        await bootApp();return;
+      }
+      // Has credentials, show auth screen
+      document.getElementById('step-connect').style.display='none';
+      document.getElementById('step-auth').style.display='block';
+    }catch(_){}
+  }
+  document.getElementById('setup-screen').style.display='flex';
+})();
+</script>
+</body>
+</html>
